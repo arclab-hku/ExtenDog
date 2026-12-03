@@ -1,0 +1,82 @@
+platform:
+  name: ExtenDog
+  legs: 4
+  active_joints: 16
+  rotary_joints_per_leg: 3
+  prismatic_joints_per_leg: 1
+
+calf_module:
+  actuator: DM-S2325
+  mass_kg: 0.860
+  stroke_mm: 100
+  transmission:
+    motor_output_gear_teeth: 34
+    screw_gear_teeth: 17
+    screw_to_motor_output_speed_ratio: 2.0
+    screw_lead_mm_per_rev: 5
+    ideal_travel_mm_per_motor_output_rev: 10
+
+control:
+  policy_inference_hz: 50
+  joint_command_update_hz: 200
+  position_commands:
+    rotary_unit: rad
+    prismatic_unit: m
+    prismatic_range_m: [0.0, 0.06]
+    prismatic_extension_direction: decreasing_coordinate
+
+policy:
+  teacher_algorithm: PPO
+  student_estimator: ProprioVAE
+  observation_history_frames: 10
+  observation_fields:
+    - base_angular_velocity
+    - projected_gravity
+    - velocity_commands
+    - joint_positions
+    - joint_velocities
+    - previous_action
+  latent_dimensions: 64
+  actor_latent_mean_clip: [-1.0, 1.0]
+  action_dimensions:
+    total: 16
+    rotary: 12
+    prismatic: 4
+
+distillation:
+  method: RPC-VAE
+  action_imitation_group_weights:
+    rotary: 2.0
+    prismatic: 0.5
+  base_loss_weights:
+    latent_imitation: 50
+    body_velocity_estimation: 10
+    action_imitation: 20
+    history_reconstruction: 1
+    kl_regularization: 0.1
+  temporal_loss_weights:
+    latent_first_difference: 25
+    latent_second_difference: 10
+    prismatic_action_first_difference: 20
+    prismatic_action_second_difference: 10
+
+reward_weights:
+  locomotion:
+    task_tracking_and_posture:
+      planar_velocity: 7
+      yaw_rate: 4
+      trunk_attitude: -5
+    prismatic_motion_regulation:
+      velocity: -0.03
+      acceleration: -2.0e-5
+      command_variation: -0.35
+      travel_limits: -40
+      stillness: -3
+  climbing_adaptation:
+    phase_configuration: 1.05
+    rear_leg_extension: 1.45
+
+climbing:
+  phase_blend_denominator_floor: 1.0e-6
+  rear_push_target_m: 0.003
+  prismatic_tracking_sigma_m: 0.016
